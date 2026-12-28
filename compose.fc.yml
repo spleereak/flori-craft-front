@@ -13,7 +13,7 @@ services:
       CATEGORY_SYNC_SECRET: ${CATEGORY_SYNC_SECRET:?required}
     read_only: true
     tmpfs:
-      - /app/.next/cache:uid=1000,gid=1000,mode=0700,size=256m,noexec,nosuid,nodev
+      - /app/.next/cache:uid=65532,gid=65532,mode=0700,size=256m,noexec,nosuid,nodev
       - /tmp:mode=1777,size=64m,noexec,nosuid,nodev
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

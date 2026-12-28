@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -13,12 +13,18 @@ ARG NEXT_PUBLIC_YMAPS_API_KEY
 ARG NEXT_PUBLIC_YGEO_API_URL
 RUN --network=none npm run build
 
-FROM base AS runtime
-ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+# Keep the Node ABI and musl release aligned with the build stage.
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime
+# CVE-2026-124747 affects the three BusyBox packages in the pinned base.
+RUN apk add --no-cache \
+    busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ssl_client=1.38.0-r13 \
+    libstdc++=15.2.0-r9 libgcc=15.2.0-r9
+COPY --from=base /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-RUN mkdir -p .next/cache && chown -R node:node .next/cache
-USER node
-HEALTHCHECK --interval=30s --timeout=5s CMD ["node","-e","fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
+USER 65532:65532
+HEALTHCHECK --interval=30s --timeout=5s CMD ["/usr/local/bin/node","-e","fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
 CMD ["node","server.js"]

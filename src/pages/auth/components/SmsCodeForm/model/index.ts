@@ -1,11 +1,10 @@
 "use client";
-
 import React, { useEffect, useRef, useState } from "react";
 
 import { useCartStore } from "@/src/entities/cart/model/cart.store";
 import { authApi } from "@/src/entities/user/api";
-import { cookies } from "@/src/shared/lib/utils/cookies";
 
+import { SMS_CODE_LENGTH } from "../length";
 import { SmsCodeFormProps } from "../types";
 
 interface CodeInputRef {
@@ -48,25 +47,28 @@ export const useSmsForm = ({ mode, userData }: SmsCodeFormProps) => {
     setIsSubmitting(true);
 
     try {
-      let response;
       if (mode === "login") {
-        response = await authApi.verifyLogin({
+        await authApi.verifyLogin({
           phone: userData.phone,
           code: codeToVerify,
         });
       } else {
-        response = await authApi.verifyRegister({
+        await authApi.verifyRegister({
           phone: userData.phone,
           name: userData.name,
           gender: userData.gender,
           code: codeToVerify,
         });
       }
-      cookies.setUserId(response.cookie_id);
-      await syncWithServer();
-      window.location.href = "/profile";
-    } catch (error) {
-      console.error("Ошибка при проверке: ", error);
+      try {
+        await syncWithServer();
+      } catch {
+        setError("Не удалось загрузить корзину. Обновите страницу.");
+        setIsSubmitting(false);
+        return;
+      }
+      window.location.replace("/profile");
+    } catch {
       setError("Неверный код");
       setCode("");
       setIsSubmitting(false);
@@ -83,7 +85,7 @@ export const useSmsForm = ({ mode, userData }: SmsCodeFormProps) => {
     setError("");
     hasAutoSubmitted.current = false;
 
-    if (value.length === 4 && !hasAutoSubmitted.current) {
+    if (value.length === SMS_CODE_LENGTH && !hasAutoSubmitted.current) {
       hasAutoSubmitted.current = true;
       verifyCode(value);
     }
@@ -92,8 +94,8 @@ export const useSmsForm = ({ mode, userData }: SmsCodeFormProps) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (code.length !== 4) {
-      setError("Введите 4-значный код");
+    if (code.length !== SMS_CODE_LENGTH) {
+      setError("Введите шестизначный код");
       return;
     }
 
@@ -108,8 +110,8 @@ export const useSmsForm = ({ mode, userData }: SmsCodeFormProps) => {
     hasAutoSubmitted.current = false;
     try {
       await authApi.sendSms({ phone: userData.phone });
-    } catch (error) {
-      console.error("Ошибка повторной отправки SMS: ", error);
+    } catch {
+      setError("Не удалось отправить код");
     }
   };
 

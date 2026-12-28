@@ -10,7 +10,11 @@ import {
 
 test("цена карточки берётся от самого дешёвого варианта, независимо от порядка", () => {
   assert.equal(
-    getMinimumCardPrice(null, [{ price: 5000 }, { price: 3000 }, { price: 4000 }]),
+    getMinimumCardPrice(null, [
+      { price: 5000 },
+      { price: 3000 },
+      { price: 4000 },
+    ]),
     3000
   );
 });
@@ -26,7 +30,10 @@ test("для отсутствующей или некорректной цены
 });
 
 test("Экспресс-доставка определяется по постоянному id после переименования", () => {
-  assert.equal(isExpressDeliveryCategory("express-delivery", "Срочные букеты"), true);
+  assert.equal(
+    isExpressDeliveryCategory("express-delivery", "Срочные букеты"),
+    true
+  );
 });
 
 test("Экспресс-доставка определяется и по имени без учёта регистра", () => {
@@ -39,7 +46,10 @@ test("обычные категории, включая День мамы, не 
 });
 
 test("товар с единственным размером показывает обычную цену", () => {
-  assert.equal(shouldShowFromPrice("roses", "Розы", [{ size: "S", price: 3000 }]), false);
+  assert.equal(
+    shouldShowFromPrice("roses", "Розы", [{ size: "S", price: 3000 }]),
+    false
+  );
 });
 
 test("товар без вариантов показывает обычную цену", () => {

@@ -9,6 +9,7 @@ export const useAuth = () => {
     "register"
   );
   const [authStep, setAuthStep] = useState<AuthStep>("form");
+  const [smsError, setSmsError] = useState("");
   const [userData, setUserData] = useState<{
     name: string;
     phone: string;
@@ -20,12 +21,13 @@ export const useAuth = () => {
     phone: string;
     gender: string;
   }) => {
-    setUserData(data);
-    setAuthStep("sms");
+    setSmsError("");
     try {
       await authApi.sendSms({ phone: data.phone });
-    } catch (error) {
-      console.error("Ошибка отправки SMS: ", error);
+      setUserData(data);
+      setAuthStep("sms");
+    } catch {
+      setSmsError("Не удалось отправить код. Попробуйте позже.");
     }
   };
 
@@ -36,6 +38,7 @@ export const useAuth = () => {
   };
 
   return {
+    smsError,
     activeAuth,
     authStep,
     userData,

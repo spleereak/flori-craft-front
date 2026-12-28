@@ -2,19 +2,16 @@
 
 import { create } from "zustand";
 
-import { cookies } from "@/src/shared/lib/utils/cookies";
+import { authApi } from "@/src/entities/user/api";
+import { ApiError } from "@/src/shared/api/api-client";
 
 import { cartApi } from "../api/cartApi";
 import { sessionCart } from "../lib/sessionCart";
 import { CartItem } from "./cart.types";
 
-function getUserId(): string | null {
-  if (typeof window === "undefined") return null;
-  return cookies.get("user_id");
-}
-
 type CartState = {
   items: CartItem[];
+  authenticated: boolean;
   isHydrated: boolean;
   isLoading: boolean;
 
@@ -29,32 +26,35 @@ type CartState = {
 
 export const useCartStore = create<CartState>((set, get) => ({
   items: [],
+  authenticated: false,
   isHydrated: false,
   isLoading: false,
 
   hydrate: async () => {
-    if (get().isHydrated) return;
-
-    const userId = getUserId();
-
-    if (userId) {
-      set({ isLoading: true });
-      try {
-        const response = await cartApi.getCart(userId);
-        const items = response?.items ?? [];
-        set({ items, isHydrated: true, isLoading: false });
-      } catch (error) {
-        console.error("Ошибка загрузки корзины с сервера:", error);
-        set({ items: [], isHydrated: true, isLoading: false });
-      }
-    } else {
-      const items = sessionCart.get();
-      set({ items, isHydrated: true });
+    if (get().isHydrated || get().isLoading) return;
+    set({ isLoading: true });
+    try {
+      await authApi.getProfile();
+      set({ authenticated: true });
+      const cart = await cartApi.getCart();
+      set({ items: cart.items, authenticated: true, isHydrated: true });
+    } catch (error) {
+      const guest =
+        !get().authenticated &&
+        error instanceof ApiError &&
+        [401, 403].includes(error.status);
+      set({
+        items: guest ? sessionCart.get() : [],
+        authenticated: false,
+        isHydrated: guest,
+      });
+    } finally {
+      set({ isLoading: false });
     }
   },
 
   addItem: async item => {
-    const userId = getUserId();
+    const { authenticated } = get();
     const currentItems = get().items;
 
     const exists = currentItems.some(
@@ -65,16 +65,15 @@ export const useCartStore = create<CartState>((set, get) => ({
     const optimisticItems = [...currentItems, item];
     set({ items: optimisticItems, isLoading: true });
 
-    if (userId) {
+    if (authenticated) {
       try {
-        const response = await cartApi.addItem(userId, item);
-        if (response?.items) {
-          set({ items: response.items, isLoading: false });
-        } else {
-          set({ isLoading: false });
-        }
+        await cartApi.addItem(item);
+        set({ isLoading: false });
       } catch (error) {
-        console.error("Ошибка добавления товара:", error);
+        if (error instanceof ApiError && [401, 403].includes(error.status)) {
+          set({ items: [], authenticated: false, isLoading: false });
+          return;
+        }
         set({ items: currentItems, isLoading: false });
       }
     } else {
@@ -84,7 +83,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   removeItem: async (item: CartItem) => {
-    const userId = getUserId();
+    const { authenticated } = get();
     const currentItems = get().items;
 
     const optimisticItems = currentItems.filter(
@@ -95,16 +94,15 @@ export const useCartStore = create<CartState>((set, get) => ({
 
     set({ items: optimisticItems, isLoading: true });
 
-    if (userId) {
+    if (authenticated) {
       try {
-        const response = await cartApi.removeItem(userId, item);
-        if (response?.items) {
-          set({ items: response.items, isLoading: false });
-        } else {
-          set({ isLoading: false });
-        }
+        await cartApi.removeItem(item);
+        set({ isLoading: false });
       } catch (error) {
-        console.error("Ошибка удаления товара:", error);
+        if (error instanceof ApiError && [401, 403].includes(error.status)) {
+          set({ items: [], authenticated: false, isLoading: false });
+          return;
+        }
         set({ items: currentItems, isLoading: false });
       }
     } else {
@@ -114,34 +112,27 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   syncWithServer: async () => {
-    const userId = getUserId();
-    if (!userId) return;
-
+    await authApi.getProfile();
+    set({ authenticated: true });
     const localItems = sessionCart.get();
-    if (localItems.length === 0) {
-      set({ isLoading: true });
-      try {
-        const response = await cartApi.getCart(userId);
-        const items = response?.items ?? [];
-        set({ items, isLoading: false });
-      } catch (error) {
-        console.error("Ошибка загрузки корзины:", error);
-        set({ isLoading: false });
-      }
-      return;
-    }
-
     set({ isLoading: true });
     try {
-      await Promise.all(localItems.map(item => cartApi.addItem(userId, item)));
-
-      sessionCart.clear();
-
-      const response = await cartApi.getCart(userId);
-      const items = response?.items ?? [];
-      set({ items, isLoading: false });
+      for (const item of localItems) {
+        await cartApi.addItem(item);
+        sessionCart.save(
+          sessionCart.remove({
+            items: sessionCart.get(),
+            id: item.product_id,
+            size: item.size,
+          })
+        );
+      }
+      const cart = await cartApi.getCart();
+      set({ items: cart.items, isHydrated: true });
     } catch (error) {
-      console.error("Ошибка синхронизации корзины:", error);
+      set({ items: [], authenticated: false });
+      throw error;
+    } finally {
       set({ isLoading: false });
     }
   },
@@ -153,6 +144,11 @@ export const useCartStore = create<CartState>((set, get) => ({
 
   reset: () => {
     sessionCart.clear();
-    set({ items: [], isHydrated: false, isLoading: false });
+    set({
+      items: [],
+      authenticated: false,
+      isHydrated: false,
+      isLoading: false,
+    });
   },
 }));

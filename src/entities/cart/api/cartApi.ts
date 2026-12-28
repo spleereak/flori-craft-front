@@ -9,22 +9,19 @@ export interface CartResponse {
 }
 
 export const cartApi = {
-  getCart: (userId: string) =>
+  getCart: () =>
     api.get<CartResponse>(`/${cartBase}/`, {
       cache: "no-store",
-      params: { user_id: userId },
     }),
 
-  addItem: (userId: string, item: CartItem) => {
-    return api.post<CartResponse>(`/${cartBase}/item/`, item, {
+  addItem: (item: CartItem) => {
+    return api.post<{ status: string }>(`/${cartBase}/item/`, item, {
       cache: "no-store",
-      params: { user_id: userId },
     });
   },
 
-  removeItem: (userId: string, item: CartItem) =>
-    api.delete<CartResponse>(`/${cartBase}/item/`, item, {
+  removeItem: (item: CartItem) =>
+    api.delete<{ status: string }>(`/${cartBase}/item/`, item, {
       cache: "no-store",
-      params: { user_id: userId },
     }),
 };

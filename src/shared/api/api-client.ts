@@ -34,30 +34,42 @@ async function apiClient<TResponse, TBody = unknown>(
 
   const fullUrl = buildUrl(`${BASE_URL}${url}`, params);
 
+  const requestHeaders = new Headers(headers);
+  requestHeaders.set("Content-Type", "application/json");
+  if (method !== "GET") {
+    const bootstrap = await fetch(`${BASE_URL}/custom_auth/csrf/`, {
+      credentials: "include",
+      cache: "no-store",
+      redirect: "error",
+    });
+    if (!bootstrap.ok) throw new ApiError(bootstrap.status);
+    const token = (await bootstrap.json())?.csrfToken;
+    if (typeof token !== "string" || !token.trim())
+      throw new Error("CSRF unavailable");
+    requestHeaders.set("X-CSRFToken", token);
+  }
+
   const res = await fetch(fullUrl, {
+    redirect: "error",
     method,
     body: body ? JSON.stringify(body) : undefined,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...headers,
-    },
+    headers: requestHeaders,
     cache: fetchCache,
     next: fetchNext,
   });
 
   if (!res.ok) {
-    switch (res.status) {
-      case 401:
-        if (typeof window !== "undefined") {
-          window.location.href = "/auth";
-        }
-        break;
-    }
-    throw new Error(`HTTP error: ${res.status}`);
+    throw new ApiError(res.status);
   }
 
   return res.json() as Promise<TResponse>;
+}
+
+export class ApiError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+  }
 }
 
 export default apiClient;

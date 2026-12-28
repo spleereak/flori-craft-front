@@ -1,7 +1,5 @@
 import { ChangeEvent, FormEvent, useState } from "react";
 
-import { authApi } from "@/src/entities/user/api";
-
 import { FormData, FormErrors, FormProps } from "../types";
 
 export const useForm = ({ mode, onSuccess }: FormProps) => {
@@ -87,24 +85,6 @@ export const useForm = ({ mode, onSuccess }: FormProps) => {
     e.preventDefault();
 
     if (!validateForm()) {
-      return;
-    }
-
-    const response = await authApi.checkPhone({ phone: formData.phone });
-
-    const errorText =
-      mode === "login"
-        ? "Пользователя с таким номером телефона не существует"
-        : "Пользователь с таким номером телефона уже существует";
-
-    if (
-      (response.exists && mode === "register") ||
-      (!response.exists && mode === "login")
-    ) {
-      setErrors({
-        ...errors,
-        phone: errorText,
-      });
       return;
     }
 

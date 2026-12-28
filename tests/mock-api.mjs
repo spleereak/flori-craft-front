@@ -14,5 +14,9 @@ createServer((req, res) => {
     res.writeHead(404).end();
     return;
   }
-  res.end(JSON.stringify(req.url.includes("bouquets") ? [] : { categories: [], data: [] }));
+  res.end(
+    JSON.stringify(
+      req.url.includes("bouquets") ? [] : { categories: [], data: [] }
+    )
+  );
 }).listen(17861, "127.0.0.1");

@@ -26,13 +26,22 @@ test("обычные товары: праздничные даты доступ�
 });
 
 test("обычные товары: прошлые даты и даты за пределами года недоступны", () => {
-  assert.equal(isOrderDateDisabled(day(2026, 11, 20), today, maxDate, false), true);
-  assert.equal(isOrderDateDisabled(day(2027, 11, 22), today, maxDate, false), true);
+  assert.equal(
+    isOrderDateDisabled(day(2026, 11, 20), today, maxDate, false),
+    true
+  );
+  assert.equal(
+    isOrderDateDisabled(day(2027, 11, 22), today, maxDate, false),
+    true
+  );
 });
 
 test("День мамы: доступны только 28–30 ноября 2026", () => {
   for (const date of [28, 29, 30]) {
-    assert.equal(isOrderDateDisabled(day(2026, 11, date), today, maxDate, true), false);
+    assert.equal(
+      isOrderDateDisabled(day(2026, 11, date), today, maxDate, true),
+      false
+    );
   }
   for (const selected of [
     day(2026, 11, 27),
@@ -46,7 +55,11 @@ test("День мамы: доступны только 28–30 ноября 2026
 
 test("категория определяется по каталогу, независимо от пересечения с другими", () => {
   const categories = [
-    { id: "1", name: "ДЕНЬ МАМЫ ", products: [{ id: "rose" }, { id: "daisy" }] },
+    {
+      id: "1",
+      name: "ДЕНЬ МАМЫ ",
+      products: [{ id: "rose" }, { id: "daisy" }],
+    },
     { id: "2", name: "Обычные", products: [{ id: "rose" }, { id: "tulip" }] },
   ];
   const ids = getMothersDayProductIds(categories);
@@ -55,8 +68,15 @@ test("категория определяется по каталогу, нез�
 
 test("учитывается переименование категории на витрине через Strapi", () => {
   const categories = [
-    { id: "category-1", name: "Праздничные букеты", products: [{ id: "gift" }] },
+    {
+      id: "category-1",
+      name: "Праздничные букеты",
+      products: [{ id: "gift" }],
+    },
   ];
   const displayed = [{ id: "category-1", name: "День мамы" }];
-  assert.deepEqual([...getMothersDayProductIds(categories, displayed)], ["gift"]);
+  assert.deepEqual(
+    [...getMothersDayProductIds(categories, displayed)],
+    ["gift"]
+  );
 });

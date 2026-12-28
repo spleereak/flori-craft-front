@@ -8,13 +8,13 @@ import { useCartStore } from "@/src/entities/cart/model/cart.store";
 import { BurgerIcon } from "@/src/shared/icons/BurgerIcon";
 import { CartIcon } from "@/src/shared/icons/CartIcon";
 import { LogoIcon } from "@/src/shared/icons/LogoIcon";
+import { MaxSecondaryIcon } from "@/src/shared/icons/MaxSecondaryIcon";
 import { PhoneIcon } from "@/src/shared/icons/PhoneIcon";
 import { TelegramSecondaryIcon } from "@/src/shared/icons/TelegramSecondaryIcon";
 import { clearHomeScrollRestore } from "@/src/shared/lib/home-scroll-restore";
 import { cn } from "@/src/shared/lib/utils/cn";
 
 import { Modal } from "../../modal";
-import { MaxSecondaryIcon } from "@/src/shared/icons/MaxSecondaryIcon";
 
 export const Header = ({ className }: { className?: string }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -72,10 +72,10 @@ export const Header = ({ className }: { className?: string }) => {
           <a href="tel:+79013320034">
             <PhoneIcon />
           </a>
-          <a href="https://t.me/floricraftlab" className="hidden desktop:block">
+          <a href="https://t.me/floricraftlab" className="desktop:block hidden">
             <TelegramSecondaryIcon />
           </a>
-          <a href="https://max.ru/89013320034" className="hidden desktop:block">
+          <a href="https://max.ru/89013320034" className="desktop:block hidden">
             <MaxSecondaryIcon />
           </a>
           <div onClick={() => setIsOpen(true)} className="cursor-pointer">

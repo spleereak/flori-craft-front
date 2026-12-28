@@ -93,7 +93,6 @@ const LightboxSwipeablePhoto = memo(function LightboxSwipeablePhoto({
   }, []);
 
   useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- сброс свайпа при смене кадра (миниатюра во время зума)
     setStripDrag(true);
   }, [activeImage]);
 
@@ -138,7 +137,7 @@ export const ImagesBlock = memo(function ImagesBlock({
 
   useEffect(() => {
     if (!images.length) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+
     setActiveImage(prev => (images.includes(prev) ? prev : images[0]!));
   }, [images]);
 

@@ -25,8 +25,6 @@ export const useAddressBlock = () => {
     }
 
     if (!address.trim()) {
-      setCoords(null);
-      setError(null);
       return;
     }
 
@@ -59,8 +57,8 @@ export const useAddressBlock = () => {
 
   return {
     address,
-    coords,
-    error,
+    coords: address.trim() ? coords : null,
+    error: address.trim() ? error : null,
     deliveryZone,
     isLoading,
     handleAddressChange,

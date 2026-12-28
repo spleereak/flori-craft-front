@@ -6,8 +6,8 @@ import Link from "next/link";
 
 import { CloseIcon } from "@/src/shared/icons/CloseIcon";
 import { LogoIcon } from "@/src/shared/icons/LogoIcon";
-import { TelegramBlackIcon } from "@/src/shared/icons/TelegramBlackIcon";
 import { MaxIcon } from "@/src/shared/icons/MaxIcon";
+import { TelegramBlackIcon } from "@/src/shared/icons/TelegramBlackIcon";
 import { cn } from "@/src/shared/lib/utils/cn";
 
 const links = [
@@ -53,9 +53,9 @@ export const Modal = ({
   onClose?: () => void;
 }) => {
   const [isAnimating, setIsAnimating] = useState(false);
-  const [contactsHovered, setContactsHovered] = useState(false);
-  const [contactsClicked, setContactsClicked] = useState(false);
-  const contactsExpanded = true
+  const [, setContactsHovered] = useState(false);
+  const [, setContactsClicked] = useState(false);
+  const contactsExpanded = true;
 
   useEffect(() => {
     if (isOpen) {

@@ -5,7 +5,11 @@ import { cn } from "@/src/shared/lib/utils/cn";
 
 import { DeliveryZoneSelectProps } from "../types";
 
-const DELIVERY_ZONES: { value: DeliveryZoneType; label: string; price?: string }[] = [
+const DELIVERY_ZONES: {
+  value: DeliveryZoneType;
+  label: string;
+  price?: string;
+}[] = [
   { value: "JK", label: "ЖК ФилиГрад, ЖК Онли, ЖК Береговой ", price: "350 ₽" },
   { value: "FILI", label: "Район Фили ", price: "750 ₽" },
   { value: "MKAD", label: "В пределах МКАД ", price: "1200 ₽" },

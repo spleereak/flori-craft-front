@@ -7,38 +7,19 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { useCartStore } from "@/src/entities/cart/model/cart.store";
 import { authApi } from "@/src/entities/user/api";
 import { ProfileResponse } from "@/src/entities/user/api/authApi";
-import { ExitIcon } from "@/src/shared/icons/ExitIcon";
-import { cookies } from "@/src/shared/lib/utils/cookies";
 
 export default function ProfilePage() {
   const [user, setUser] = useState<ProfileResponse | null>();
   const router = useRouter();
 
-  const resetCart = useCartStore(state => state.reset);
-
-  const handleLogout = () => {
-    cookies.removeUserId();
-    resetCart();
-    router.push("/auth");
-  };
-
   useEffect(() => {
     const fetchUserProfile = async () => {
       try {
-        const userId = cookies.get("user_id");
-
-        if (!userId) {
-          router.push("/auth");
-          return;
-        }
-
-        const profile = await authApi.getProfile(userId);
-        setUser(profile);
-      } catch (error) {
-        console.error("Ошибка загрузки пользователя", error);
+        setUser(await authApi.getProfile());
+      } catch {
+        router.replace("/auth");
       }
     };
 
@@ -72,13 +53,10 @@ export default function ProfilePage() {
             <p className="text_p">{user.phone}</p>
           </div>
         </div>
-        <div
-          className="desktop:gap-12 flex cursor-pointer flex-row items-center gap-9"
-          onClick={() => handleLogout()}
-        >
-          <ExitIcon />
-          <p className="text-red text_p">Выйти</p>
-        </div>
+        <p>
+          Выход временно недоступен. На общем устройстве очистите данные сайта
+          после использования.
+        </p>
       </div>
     </div>
   );

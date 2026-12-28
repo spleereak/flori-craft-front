@@ -18,8 +18,11 @@ export default function ThankYouPage() {
       router.replace("/");
       return;
     }
-    sessionStorage.removeItem(STORAGE_KEY);
-    setAllowed(true);
+    const frame = requestAnimationFrame(() => {
+      sessionStorage.removeItem(STORAGE_KEY);
+      setAllowed(true);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [router]);
 
   const handleReturnHome = () => {
@@ -42,10 +45,9 @@ export default function ThankYouPage() {
   return (
     <div className="desktop:gap-60 desktop:h-815 desktop:px-90 gap-25 pb-100 h-600 flex w-full flex-col items-center justify-center px-16 pt-40">
       <div className="desktop:gap-50 desktop:max-w-1080 gap-25 flex flex-col place-self-center">
-        <h1 className="h1">Спасибо за покупку</h1>
+        <h1 className="h1">Статус заказа</h1>
         <p className="text_p text-grey-for-text">
-          Ваш заказ успешно оплачен. Мы свяжемся с вами для уточнения деталей
-          доставки.
+          Уточните статус оплаты у магазина.
         </p>
         <div className="mt-10">
           <Button onClick={handleReturnHome}>Вернуться на главную</Button>

@@ -2,39 +2,22 @@
 
 import { Loader2 } from "lucide-react";
 
-import { useState } from "react";
-
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { useCartStore } from "@/src/entities/cart/model/cart.store";
 import { formatPrice, formatProduct } from "@/src/shared/lib/utils/helpers";
 import { Button } from "@/src/shared/ui";
-import { Checkbox } from "@/src/shared/ui/Checkbox";
 
 import { CartItem } from "../components/CartItem/ui";
 
 export default function CartPage() {
   const { items, isHydrated } = useCartStore();
-  const router = useRouter();
 
   const totalPrice = items.reduce(
     (acc, product) => Number(product.price) + acc,
     0
   );
 
-  const [checked, setChecked] = useState(false);
-  const [checkboxError, setCheckboxError] = useState(false);
-
-  const handleProceedToOrder = () => {
-    if (!checked) {
-      setCheckboxError(true);
-      return;
-    }
-
-    sessionStorage.setItem("canAccessOrder", "true");
-    router.push("/cart/order");
-  };
   return (
     <div className="desktop:pb-160 desktop:px-90 pb-100 px-16 pt-40">
       <div className="desktop:gap-20 desktop:mb-47 mb-25 flex flex-row items-center gap-10">
@@ -88,32 +71,17 @@ export default function CartPage() {
               <h3 className="h3">{formatPrice(totalPrice)} ₽</h3>
             </div>
             <div className="desktop:gap-26 flex flex-col gap-16">
-              <Button
-                className="desktop:w-391 max-desktop:w-full"
-                onClick={handleProceedToOrder}
+              <p role="status">
+                Оформление заказов временно недоступно. Товары сохранены в
+                корзине.
+              </p>
+              <button
+                type="button"
+                disabled
+                className="bg-brown h-48 rounded-md text-white opacity-60"
               >
                 Оформить заказ
-              </Button>
-              <div className="flex flex-col gap-4">
-                <div className="desktop:gap-13 flex flex-row gap-11">
-                  <Checkbox
-                    checked={checked}
-                    onChange={() => {
-                      setChecked(!checked);
-                      setCheckboxError(false);
-                    }}
-                  />
-                  <p className="caption text-grey-for-text">
-                    Нажимая на кнопку «Оформить заказ», вы соглашаетесь на
-                    обработку персональных данных
-                  </p>
-                </div>
-                {checkboxError && (
-                  <p className="caption text-red-500">
-                    Подтвердите согласие на обработку данных
-                  </p>
-                )}
-              </div>
+              </button>
             </div>
           </div>
         </div>

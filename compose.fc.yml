@@ -1,0 +1,23 @@
+services:
+  frontend:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?required}
+        NEXT_PUBLIC_STRAPI_URL: ${NEXT_PUBLIC_STRAPI_URL:?required}
+        NEXT_PUBLIC_STRAPI_BASE_URL: ${NEXT_PUBLIC_STRAPI_BASE_URL:?required}
+        NEXT_PUBLIC_YMAPS_API_KEY: ${NEXT_PUBLIC_YMAPS_API_KEY:?required}
+        NEXT_PUBLIC_YGEO_API_URL: ${NEXT_PUBLIC_YGEO_API_URL:?required}
+    platform: linux/amd64
+    environment:
+      CATEGORY_SYNC_SECRET: ${CATEGORY_SYNC_SECRET:?required}
+    read_only: true
+    tmpfs:
+      - /app/.next/cache:uid=1000,gid=1000,mode=0700,size=256m,noexec,nosuid,nodev
+      - /tmp:mode=1777,size=64m,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [proxy]
+networks:
+  proxy:
+    external: true

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   async headers() {
     return [
       // Favicons change rarely but search engines/CDNs cache them very long; force revalidation
@@ -41,6 +42,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    maximumRedirects: 0,
     loader: "default",
     qualities: [75],
     remotePatterns: [
@@ -51,10 +53,6 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "cdn.posiflora.online",
-      },
-      {
-        protocol: "http",
-        hostname: "localhost",
       },
     ],
   },

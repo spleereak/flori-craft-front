@@ -1,7 +1,5 @@
 import { strapiApi } from "@/src/shared/api";
 
-const SYNC_SECRET_HEADER = "x-sync-secret";
-
 export interface EditableCategory {
   id: string;
   name: string;
@@ -29,16 +27,6 @@ interface SyncCategoriesResponse {
   };
 }
 
-const getSyncHeaders = (): Record<string, string> => {
-  const syncSecret = process.env.CATEGORY_SYNC_SECRET;
-
-  return syncSecret
-    ? {
-        [SYNC_SECRET_HEADER]: syncSecret,
-      }
-    : {};
-};
-
 export const categoryApi = {
   async getEditableCategories(): Promise<EditableCategory[]> {
     const response = await strapiApi.get<EditableCategoriesResponse>(
@@ -52,7 +40,8 @@ export const categoryApi = {
   },
 
   async syncCategories(
-    categories: SyncableCategory[]
+    categories: SyncableCategory[],
+    secret: string
   ): Promise<SyncCategoriesResponse["data"]> {
     const response = await strapiApi.post<
       SyncCategoriesResponse,
@@ -61,7 +50,7 @@ export const categoryApi = {
       "/categories/sync",
       { categories },
       {
-        headers: getSyncHeaders(),
+        headers: { "x-sync-secret": secret },
       }
     );
 

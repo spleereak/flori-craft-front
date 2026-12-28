@@ -5,18 +5,9 @@ import { productsApi } from "@/src/entities/products/api";
 
 const SYNC_SECRET_HEADER = "x-sync-secret";
 
-const isSyncAuthorized = (request: Request) => {
-  const expectedSecret = process.env.CATEGORY_SYNC_SECRET;
-
-  if (!expectedSecret) {
-    return true;
-  }
-
-  return request.headers.get(SYNC_SECRET_HEADER) === expectedSecret;
-};
-
 export async function POST(request: Request) {
-  if (!isSyncAuthorized(request)) {
+  const secret = process.env.CATEGORY_SYNC_SECRET?.trim();
+  if (!secret || request.headers.get(SYNC_SECRET_HEADER) !== secret) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -29,15 +20,14 @@ export async function POST(request: Request) {
       description: category.description ?? "",
     }));
 
-    const result = await categoryApi.syncCategories(categories);
+    const result = await categoryApi.syncCategories(categories, secret);
 
     return NextResponse.json({
       success: true,
       ...result,
     });
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Categories sync failed";
+  } catch {
+    const message = "Categories sync failed";
 
     return NextResponse.json({ error: message }, { status: 500 });
   }

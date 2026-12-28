@@ -11,14 +11,14 @@ import { useRouter } from "next/navigation";
 import { useCartStore } from "@/src/entities/cart/model/cart.store";
 import { CartItem } from "@/src/entities/cart/model/cart.types";
 import { categoryApi } from "@/src/entities/category/api";
-import { productsApi } from "@/src/entities/products/api";
 import { orderApi } from "@/src/entities/order/api/orderApi";
+import { productsApi } from "@/src/entities/products/api";
 import { authApi } from "@/src/entities/user/api";
 import {
   DateRestrictions,
+  MOTHERS_DAY_DATE_HINT,
   getMothersDayProductIds,
   isOrderDateDisabled,
-  MOTHERS_DAY_DATE_HINT,
 } from "@/src/pages/order/lib/deliveryDateRules";
 import { cookies } from "@/src/shared/lib/utils/cookies";
 import { formatPrice, formatProduct } from "@/src/shared/lib/utils/helpers";
@@ -142,7 +142,15 @@ const useOrderBlocks = (
         render: () => <PostCardBlock />,
       },
     ],
-    [items, isAuth, errors, clearError, userData, deliveryType, dateRestrictions]
+    [
+      items,
+      isAuth,
+      errors,
+      clearError,
+      userData,
+      deliveryType,
+      dateRestrictions,
+    ]
   );
 };
 
@@ -295,7 +303,8 @@ export default function OrderPage() {
       }
     }
     if (dateRestrictions.status !== "ready") {
-      validationErrors.date = "Не удалось проверить доступные даты. Обновите страницу.";
+      validationErrors.date =
+        "Не удалось проверить доступные даты. Обновите страницу.";
     } else if (!delivery.date) {
       validationErrors.date = isPickup
         ? "Выберите дату самовывоза"
@@ -437,7 +446,10 @@ export default function OrderPage() {
 
     try {
       const response = await orderApi.createOrder(userId!, orderData);
-      if (response.payment_url) {
+      if (
+        response.payment_url &&
+        new URL(response.payment_url).origin === "https://yoomoney.ru"
+      ) {
         sessionStorage.removeItem("canAccessOrder");
         sessionStorage.setItem("from_yookassa_ok", "1");
         window.location.href = response.payment_url;

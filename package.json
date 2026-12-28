@@ -21,24 +21,22 @@
     "@radix-ui/react-slot": "^1.2.4",
     "@radix-ui/react-switch": "^1.2.6",
     "@trivago/prettier-plugin-sort-imports": "^6.0.0",
-    "axios": "^1.13.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "cn": "^0.1.1",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.23.26",
     "lucide-react": "^0.556.0",
-    "next": "^16.0.7",
+    "next": "16.5.3",
     "prettier-plugin-tailwindcss": "^0.7.1",
     "qs": "^6.14.1",
-    "react": "19.2.0",
+    "react": "19.2.9",
     "react-day-picker": "^9.12.0",
-    "react-dom": "19.2.0",
+    "react-dom": "19.2.9",
     "react-imask": "^7.6.1",
     "react-input-mask": "^2.0.4",
     "react-markdown": "^10.1.0",
     "react-zoom-pan-pinch": "^3.7.0",
-    "tailwind-merge": "^3.4.0",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7",
     "zustand": "^5.0.9"
   },
@@ -46,6 +44,9 @@
     "@pbe/react-yandex-maps": {
       "react": "$react",
       "react-dom": "$react-dom"
+    },
+    "@trivago/prettier-plugin-sort-imports": {
+      "minimatch": "^11.0.28"
     }
   },
   "devDependencies": {
@@ -56,7 +57,7 @@
     "@types/react-input-mask": "^3.0.6",
     "baseline-browser-mapping": "^2.9.19",
     "eslint": "^9",
-    "eslint-config-next": "16.0.3",
+    "eslint-config-next": "^16.5.3",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.4",
     "prettier": "^3.6.2",

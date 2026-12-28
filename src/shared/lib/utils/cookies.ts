@@ -6,18 +6,22 @@ export const cookies = {
     const date = new Date();
     date.setTime(date.getTime() + 24 * 60 * 60 * 1000 * 7);
     const expires = `expires=${date.toUTCString()}`;
-    document.cookie = `${name}=${value};${expires};path=/;SameSite=None;Secure`;
+    document.cookie = `${name}=${encodeURIComponent(value)};${expires};path=/;SameSite=Lax;Secure`;
   },
 
   get: (name: string): string | null => {
     if (!isBrowser) return null;
     const cookies = document.cookie.split(";");
     const cookie = cookies.find(c => c.trim().startsWith(`${name}=`));
-    return cookie ? cookie.split("=")[1] : null;
+    try {
+      return cookie ? decodeURIComponent(cookie.split("=")[1]) : null;
+    } catch {
+      return null;
+    }
   },
   remove: (name: string): void => {
     if (!isBrowser) return;
-    document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;SameSite=None;Secure`;
+    document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;SameSite=Lax;Secure`;
   },
 
   setUserId: (userId: string): void => {

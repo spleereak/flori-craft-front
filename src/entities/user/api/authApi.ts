@@ -53,6 +53,7 @@ export const authApi = {
     api.post<VerifyResponse>(`/${authBase}/verify_login/`, data),
   getProfile: (userId: string) =>
     api.get<ProfileResponse>(`/${authBase}/profile/`, {
+      cache: "no-store",
       params: { user_id: userId },
     }),
 };

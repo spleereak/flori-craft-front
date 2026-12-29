@@ -12,21 +12,14 @@ import { useCartStore } from "@/src/entities/cart/model/cart.store";
 import { CartItem } from "@/src/entities/cart/model/cart.types";
 import { categoryApi } from "@/src/entities/category/api";
 import { productsApi } from "@/src/entities/products/api";
-import { orderApi } from "@/src/entities/order/api/orderApi";
-import { authApi } from "@/src/entities/user/api";
 import {
   DateRestrictions,
   getMothersDayProductIds,
   isOrderDateDisabled,
-  MOTHERS_DAY_DATE_HINT,
 } from "@/src/pages/order/lib/deliveryDateRules";
-import { cookies } from "@/src/shared/lib/utils/cookies";
 import { formatPrice, formatProduct } from "@/src/shared/lib/utils/helpers";
-import { Button } from "@/src/shared/ui";
-import { Checkbox } from "@/src/shared/ui/Checkbox";
 
 import { AddressBlock } from "../components/AddressBlock";
-import { isTimeSlotAvailable } from "../components/AddressBlock/components/AddressGrid/model";
 import type { AddressBlockField } from "../components/AddressBlock/ui";
 import { CartBlock } from "../components/CartBlock";
 import { DeliveryTypeTabs } from "../components/DeliveryTypeTabs";
@@ -34,7 +27,7 @@ import { PostCardBlock } from "../components/PostCardBlock/ui";
 import { RecipientBlock } from "../components/RecipientBlock";
 import { SenderBlock } from "../components/SenderBlock/ui";
 import type { DeliveryType } from "../model/order.store";
-import { TIME_SLOT_TO_API, useOrderStore } from "../model/order.store";
+import { useOrderStore } from "../model/order.store";
 
 interface OrderErrors {
   cart?: string;
@@ -142,32 +135,33 @@ const useOrderBlocks = (
         render: () => <PostCardBlock />,
       },
     ],
-    [items, isAuth, errors, clearError, userData, deliveryType, dateRestrictions]
+    [
+      items,
+      isAuth,
+      errors,
+      clearError,
+      userData,
+      deliveryType,
+      dateRestrictions,
+    ]
   );
 };
 
 export default function OrderPage() {
   const { items, isHydrated } = useCartStore();
   const {
-    sender,
-    recipient,
     delivery,
-    deliveryZone,
     deliveryType,
     setDeliveryType,
     setDelivery,
-    postcard,
+
     getDeliveryPrice,
   } = useOrderStore();
   const router = useRouter();
 
-  const userId = cookies.get("user_id");
-  const isAuth = !!userId;
-  const [checked, setChecked] = useState(false);
+  const userData = useCartStore(state => state.profile) ?? undefined;
+  const isAuth = !!userData;
   const [errors, setErrors] = useState<OrderErrors>({});
-  const [userData, setUserData] = useState<UserData>();
-  const [isLoading, setIsLoading] = useState(false);
-  const [hasAccess, setHasAccess] = useState(false);
   const [categoryCheck, setCategoryCheck] = useState<{
     status: DateRestrictions["status"];
     mothersDayProductIds: ReadonlySet<string>;
@@ -240,21 +234,8 @@ export default function OrderPage() {
   ]);
 
   useEffect(() => {
-    const canAccess = sessionStorage.getItem("canAccessOrder");
-    if (!canAccess) {
-      router.replace("/cart");
-    } else {
-      setHasAccess(true);
-    }
-  }, [router]);
-
-  useEffect(() => {
-    if (isAuth && userId) {
-      authApi.getProfile(userId).then(profile => {
-        setUserData({ name: profile.name, phone: profile.phone });
-      });
-    }
-  }, [isAuth, userId]);
+    if (isHydrated && !items.length) router.replace("/cart");
+  }, [router, isHydrated, items.length]);
 
   const clearError = (key: keyof OrderErrors) => {
     setErrors(prev => {
@@ -280,176 +261,7 @@ export default function OrderPage() {
   );
   const deliveryPrice = getDeliveryPrice();
 
-  const validateOrder = (): OrderErrors => {
-    const validationErrors: OrderErrors = {};
-
-    if (items.length === 0) {
-      validationErrors.cart = "Корзина пуста";
-    }
-
-    const isPickup = deliveryType === "pickup";
-
-    if (!isPickup) {
-      if (!delivery.fullAddress.trim()) {
-        validationErrors.address = "Укажите адрес доставки";
-      }
-    }
-    if (dateRestrictions.status !== "ready") {
-      validationErrors.date = "Не удалось проверить доступные даты. Обновите страницу.";
-    } else if (!delivery.date) {
-      validationErrors.date = isPickup
-        ? "Выберите дату самовывоза"
-        : "Выберите дату доставки";
-    } else {
-      const today = startOfDay(new Date());
-      if (
-        isOrderDateDisabled(
-          delivery.date,
-          today,
-          addYears(today, 1),
-          dateRestrictions.hasMothersDayProducts
-        )
-      ) {
-        validationErrors.date = dateRestrictions.hasMothersDayProducts
-          ? MOTHERS_DAY_DATE_HINT
-          : "Выбранная дата недоступна";
-      }
-    }
-    if (!delivery.time) {
-      validationErrors.time = isPickup
-        ? "Выберите время самовывоза"
-        : "Выберите время доставки";
-    } else if (
-      delivery.date &&
-      !isTimeSlotAvailable(delivery.date, delivery.time)
-    ) {
-      validationErrors.time = "Выбранное время недоступно для выбранной даты";
-    }
-
-    if (!recipient.name.trim()) {
-      validationErrors.recipientName = isPickup
-        ? "Укажите имя"
-        : "Укажите имя получателя";
-    }
-    const recipientPhone = recipient.phone.replace(/\D/g, "");
-    if (recipientPhone.length < 11) {
-      validationErrors.recipientPhone = isPickup
-        ? "Укажите корректный номер телефона"
-        : "Укажите корректный телефон получателя";
-    }
-
-    if (!isAuth && !isPickup) {
-      if (!sender.name.trim()) {
-        validationErrors.senderName = "Укажите имя отправителя";
-      }
-      const senderPhone = sender.phone.replace(/\D/g, "");
-      if (senderPhone.length < 11) {
-        validationErrors.senderPhone = "Укажите корректный телефон отправителя";
-      }
-    }
-
-    if (!checked) {
-      validationErrors.checkbox = "Подтвердите согласие на обработку данных";
-    }
-
-    return validationErrors;
-  };
-
-  const handleSubmitOrder = async () => {
-    const validationErrors = validateOrder();
-
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      return;
-    }
-
-    setErrors({});
-    setIsLoading(true);
-
-    const cartItems = items.map(item => ({
-      productId: item.product_id,
-      title: item.title,
-      size: item.size,
-      price: String(item.price),
-      image: item.image,
-    }));
-    const deliveryPriceStr = (deliveryPrice ?? 0).toFixed(2);
-    const cartPriceStr = productsPrice.toFixed(2);
-    const fullPriceStr = (productsPrice + (deliveryPrice ?? 0)).toFixed(2);
-
-    const formatPhone = (phone: string) => {
-      const digits = phone.replace(/\D/g, "");
-      return digits.length >= 10 ? `+7${digits.slice(-10)}` : digits;
-    };
-
-    const orderData =
-      deliveryType === "pickup"
-        ? {
-            cartItems,
-            deliveryType: "pickup" as const,
-            pickup: {
-              recipientName: recipient.name,
-              recipientPhone: formatPhone(recipient.phone),
-              date: delivery.date
-                ? `${delivery.date.getFullYear()}-${String(delivery.date.getMonth() + 1).padStart(2, "0")}-${String(delivery.date.getDate()).padStart(2, "0")}`
-                : "",
-              time: TIME_SLOT_TO_API[delivery.time] || "",
-            },
-            sender: {
-              name: recipient.name,
-              phoneNumber: formatPhone(recipient.phone),
-            },
-            postcard: postcard || "",
-            deliveryPrice: deliveryPriceStr,
-            cartPrice: cartPriceStr,
-            fullPrice: fullPriceStr,
-          }
-        : {
-            cartItems,
-            deliveryType: "delivery" as const,
-            delivery: {
-              fullAddress: delivery.fullAddress,
-              apartment: delivery.apartment || "",
-              entrance: delivery.entrance || "",
-              floor: delivery.floor || "",
-              intercom: delivery.intercom || "",
-              date: delivery.date
-                ? `${delivery.date.getFullYear()}-${String(delivery.date.getMonth() + 1).padStart(2, "0")}-${String(delivery.date.getDate()).padStart(2, "0")}`
-                : "",
-              time: TIME_SLOT_TO_API[delivery.time] || "",
-              district: deliveryZone,
-            },
-            recipient: {
-              name: recipient.name,
-              phoneNumber: formatPhone(recipient.phone),
-            },
-            sender: {
-              name: isAuth && userData ? userData.name : sender.name,
-              phoneNumber: formatPhone(
-                isAuth && userData ? userData.phone : sender.phone
-              ),
-            },
-            postcard: postcard || "",
-            deliveryPrice: deliveryPriceStr,
-            cartPrice: cartPriceStr,
-            fullPrice: fullPriceStr,
-          };
-
-    try {
-      const response = await orderApi.createOrder(userId!, orderData);
-      if (response.payment_url) {
-        sessionStorage.removeItem("canAccessOrder");
-        sessionStorage.setItem("from_yookassa_ok", "1");
-        window.location.href = response.payment_url;
-      }
-    } catch (error) {
-      console.error("Ошибка создания заказа:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  if (!isHydrated || !hasAccess) {
+  if (!isHydrated || !items.length) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-white">
         <Loader2 className="text-brown h-48 w-48 animate-spin" />
@@ -522,40 +334,17 @@ export default function OrderPage() {
               </h3>
             </div>
             <div className="desktop:gap-26 flex flex-col gap-16">
-              <Button
-                className="desktop:w-391 max-desktop:w-full"
-                onClick={handleSubmitOrder}
-                disabled={isLoading || dateRestrictions.status !== "ready"}
+              <p role="status">
+                Оформление заказов временно недоступно. Товары сохранены в
+                корзине.
+              </p>
+              <button
+                type="button"
+                disabled
+                className="bg-brown h-48 rounded-md text-white opacity-60"
               >
-                {isLoading ? (
-                  <Loader2 className="h-20 w-20 animate-spin" />
-                ) : (
-                  "Оформить заказ"
-                )}
-              </Button>
-              {dateRestrictions.status === "error" && (
-                <p className="caption text-red-500">
-                  Не удалось проверить доступные даты. Обновите страницу.
-                </p>
-              )}
-              <div className="flex flex-col gap-4">
-                <div className="desktop:gap-13 flex flex-row gap-11">
-                  <Checkbox
-                    checked={checked}
-                    onChange={() => {
-                      setChecked(!checked);
-                      clearError("checkbox");
-                    }}
-                  />
-                  <p className="caption text-grey-for-text">
-                    Нажимая на кнопку «Оформить заказ», вы соглашаетесь с
-                    политикой конфиденциальности и договором оферты
-                  </p>
-                </div>
-                {errors.checkbox && (
-                  <p className="caption text-red-500">{errors.checkbox}</p>
-                )}
-              </div>
+                Оформить заказ
+              </button>
             </div>
           </div>
         </div>

@@ -31,6 +31,7 @@ async function fetchHeroData() {
     const feature = await res.json();
     const block = feature?.data;
     const { activeTemplate, firstTemplate, secondTemplate } = block;
+    if (!firstTemplate || !secondTemplate) return undefined;
     return {
       activeTemplate,
       firstTemplate,

@@ -71,6 +71,7 @@ async function strapiClient<T>(
   try {
     const res = await fetch(url, {
       method,
+      redirect: "error",
       body: body ? JSON.stringify(body) : undefined,
       headers: {
         "Content-Type": "application/json",

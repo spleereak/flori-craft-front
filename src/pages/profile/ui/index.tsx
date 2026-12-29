@@ -8,44 +8,30 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { useCartStore } from "@/src/entities/cart/model/cart.store";
-import { authApi } from "@/src/entities/user/api";
-import { ProfileResponse } from "@/src/entities/user/api/authApi";
-import { ExitIcon } from "@/src/shared/icons/ExitIcon";
-import { cookies } from "@/src/shared/lib/utils/cookies";
 
 export default function ProfilePage() {
-  const [user, setUser] = useState<ProfileResponse | null>();
   const router = useRouter();
-
-  const resetCart = useCartStore(state => state.reset);
-
-  const handleLogout = () => {
-    cookies.removeUserId();
-    resetCart();
-    router.push("/auth");
-  };
+  const { profile: user, isHydrated, logout } = useCartStore();
+  const [leaving, setLeaving] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const fetchUserProfile = async () => {
-      try {
-        const userId = cookies.get("user_id");
+    if (isHydrated && !user) router.replace("/auth");
+  }, [user, isHydrated, router]);
 
-        if (!userId) {
-          router.push("/auth");
-          return;
-        }
+  const handleLogout = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    setFailed(false);
+    try {
+      await logout();
+    } catch {
+      setFailed(true);
+      setLeaving(false);
+    }
+  };
 
-        const profile = await authApi.getProfile(userId);
-        setUser(profile);
-      } catch (error) {
-        console.error("Ошибка загрузки пользователя", error);
-      }
-    };
-
-    fetchUserProfile();
-  }, [router]);
-
-  if (!user) {
+  if (!isHydrated || !user) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Loader2 className="text-brown h-48 w-48 animate-spin" />
@@ -72,13 +58,17 @@ export default function ProfilePage() {
             <p className="text_p">{user.phone}</p>
           </div>
         </div>
-        <div
-          className="desktop:gap-12 flex cursor-pointer flex-row items-center gap-9"
-          onClick={() => handleLogout()}
+        <button
+          type="button"
+          className="text_p text-brown underline disabled:opacity-60"
+          disabled={leaving}
+          onClick={handleLogout}
         >
-          <ExitIcon />
-          <p className="text-red text_p">Выйти</p>
-        </div>
+          {leaving ? "Выходим…" : failed ? "Повторить выход" : "Выйти"}
+        </button>
+        {failed && (
+          <p role="alert">Не удалось подтвердить выход. Попробуйте ещё раз.</p>
+        )}
       </div>
     </div>
   );

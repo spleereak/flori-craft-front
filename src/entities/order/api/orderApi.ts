@@ -63,8 +63,8 @@ export interface OrderResponse {
 }
 
 export const orderApi = {
-  createOrder: (userId: string, body: OrderBody) =>
+  createOrder: (body: OrderBody) =>
     api.post<OrderResponse>(`/${orderBase}/create/`, body, {
-      params: { user_id: userId },
+      cache: "no-store",
     }),
 };

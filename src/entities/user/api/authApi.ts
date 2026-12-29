@@ -2,14 +2,6 @@ import { api } from "@/src/shared/api";
 
 const authBase = "custom_auth";
 
-export interface CheckPhoneRequest {
-  phone: string;
-}
-
-export interface CheckPhoneResponse {
-  exists: boolean;
-}
-
 export interface SendSmsRequest {
   phone: string;
 }
@@ -31,10 +23,10 @@ export interface VerifyLoginRequest {
 }
 
 export interface VerifyResponse {
-  id: string;
+  id: number;
   phone: string;
   name: string;
-  cookie_id: string;
+  gender: string;
 }
 
 export interface ProfileResponse {
@@ -43,16 +35,24 @@ export interface ProfileResponse {
 }
 
 export const authApi = {
-  checkPhone: (data: CheckPhoneRequest) =>
-    api.post<CheckPhoneResponse>(`/${authBase}/check_phone/`, data),
   sendSms: (data: SendSmsRequest) =>
     api.post<SendSmsResponse>(`/${authBase}/send_sms/`, data),
   verifyRegister: (data: VerifyRegisterRequest) =>
     api.post<VerifyResponse>(`/${authBase}/verify_register/`, data),
   verifyLogin: (data: VerifyLoginRequest) =>
     api.post<VerifyResponse>(`/${authBase}/verify_login/`, data),
-  getProfile: (userId: string) =>
+  logout: async (signal: AbortSignal) => {
+    const result = await api.post<{ status: string }>(
+      `/${authBase}/logout/`,
+      undefined,
+      { expectedStatus: 200, signal }
+    );
+    if (result?.status !== "ok" || Object.keys(result).length !== 1)
+      throw new Error("Logout not confirmed");
+  },
+  getProfile: (signal?: AbortSignal) =>
     api.get<ProfileResponse>(`/${authBase}/profile/`, {
-      params: { user_id: userId },
+      cache: "no-store",
+      signal,
     }),
 };

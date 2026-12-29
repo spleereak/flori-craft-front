@@ -5,8 +5,8 @@ import { ru } from "date-fns/locale";
 
 import {
   DateRestrictions,
-  isOrderDateDisabled,
   MOTHERS_DAY_DATE_HINT,
+  isOrderDateDisabled,
 } from "@/src/pages/order/lib/deliveryDateRules";
 import { Calendar } from "@/src/shared/components/ui/calendar";
 import {
@@ -138,10 +138,14 @@ export const AddressGrid = ({
         </Popover>
         {dateRestrictions.status === "ready" &&
           dateRestrictions.hasMothersDayProducts && (
-            <p className="caption text-grey-for-text">{MOTHERS_DAY_DATE_HINT}</p>
+            <p className="caption text-grey-for-text">
+              {MOTHERS_DAY_DATE_HINT}
+            </p>
           )}
         {dateRestrictions.status === "loading" && (
-          <p className="caption text-grey-for-text">Проверяем доступные даты...</p>
+          <p className="caption text-grey-for-text">
+            Проверяем доступные даты...
+          </p>
         )}
         {dateRestrictions.status === "error" && (
           <p className="caption text-red-500">

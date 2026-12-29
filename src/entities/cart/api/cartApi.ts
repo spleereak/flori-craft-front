@@ -8,18 +8,25 @@ export interface CartResponse {
   items: CartItem[];
 }
 
-export const cartApi = {
-  getCart: (userId: string) =>
-    api.get<CartResponse>(`/${cartBase}/`, { params: { user_id: userId } }),
+type WriteOptions = { signal: AbortSignal; beforeSend: () => Promise<void> };
 
-  addItem: (userId: string, item: CartItem) => {
-    return api.post<CartResponse>(`/${cartBase}/item/`, item, {
-      params: { user_id: userId },
+export const cartApi = {
+  getCart: (signal?: AbortSignal) =>
+    api.get<CartResponse>(`/${cartBase}/`, {
+      cache: "no-store",
+      signal,
+    }),
+
+  addItem: (item: CartItem, options: WriteOptions) => {
+    return api.post<{ status: string }>(`/${cartBase}/item/`, item, {
+      ...options,
+      cache: "no-store",
     });
   },
 
-  removeItem: (userId: string, item: CartItem) =>
-    api.delete<CartResponse>(`/${cartBase}/item/`, item, {
-      params: { user_id: userId },
+  removeItem: (item: CartItem, options: WriteOptions) =>
+    api.delete<{ status: string }>(`/${cartBase}/item/`, item, {
+      ...options,
+      cache: "no-store",
     }),
 };

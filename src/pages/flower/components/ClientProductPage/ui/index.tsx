@@ -147,7 +147,11 @@ export default function ClientProductPage({ product }: { product: Bouquet }) {
                   ? "Убрать из корзины"
                   : "Добавить в корзину"}
             </Button>
-            <Button appearance="secondary" onClick={handleBuyRightNow}>
+            <Button
+              appearance="secondary"
+              onClick={handleBuyRightNow}
+              disabled={!isHydrated || isLoading}
+            >
               {!isHydrated ? "Загрузка..." : "Купить сейчас"}
             </Button>
           </div>

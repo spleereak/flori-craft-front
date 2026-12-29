@@ -8,6 +8,7 @@ import { useAuth } from "../model";
 
 export default function AuthPage() {
   const {
+    smsError,
     activeAuth,
     authStep,
     userData,
@@ -46,6 +47,7 @@ export default function AuthPage() {
               registerClick={() => handleChangeAuthType("register")}
               loginClick={() => handleChangeAuthType("login")}
             />
+            {smsError && <p role="alert">{smsError}</p>}
             <Form mode={activeAuth} onSuccess={handleFormSuccess} />
           </>
         ) : (

@@ -161,7 +161,13 @@ export function HomeClient({
             onOrderClick={() => {
               const { click, link } = hero_data.firstTemplate;
               if (click === "ссылка") {
-                window.open(link ?? "https://t.me/floricraftlab", "_blank");
+                const target = new URL(
+                  link ?? "https://t.me/floricraftlab",
+                  window.location.origin
+                );
+                if (target.protocol === "https:") {
+                  window.open(target.href, "_blank", "noopener,noreferrer");
+                }
               } else if (click === "скролл") {
                 const firstCategoryName = filteredCatalog[0]?.name ?? "";
                 setActiveTab(firstCategoryName);

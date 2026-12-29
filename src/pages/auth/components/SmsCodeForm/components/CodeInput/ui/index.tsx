@@ -8,6 +8,8 @@ import React, {
 
 import { cn } from "@/src/shared/lib/utils/cn";
 
+import { SMS_CODE_LENGTH } from "../../../length";
+
 interface CodeInputProps {
   value: string;
   // eslint-disable-next-line no-unused-vars
@@ -24,7 +26,10 @@ export interface CodeInputRef {
 export const CodeInput = forwardRef<CodeInputRef, CodeInputProps>(
   ({ value, onChange, disabled = false, className }, ref) => {
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
-    const digits = value.padEnd(4, " ").split("").slice(0, 4);
+    const digits = value
+      .padEnd(SMS_CODE_LENGTH, " ")
+      .split("")
+      .slice(0, SMS_CODE_LENGTH);
 
     useImperativeHandle(ref, () => ({
       focusFirst: () => {
@@ -42,7 +47,7 @@ export const CodeInput = forwardRef<CodeInputRef, CodeInputProps>(
       const newCode = newDigits.join("").trim();
       onChange(newCode);
 
-      if (digit && index < 3) {
+      if (digit && index < SMS_CODE_LENGTH - 1) {
         inputRefs.current[index + 1]?.focus();
       }
     };
@@ -61,7 +66,7 @@ export const CodeInput = forwardRef<CodeInputRef, CodeInputProps>(
         inputRefs.current[index - 1]?.focus();
       }
 
-      if (e.key === "ArrowRight" && index < 3) {
+      if (e.key === "ArrowRight" && index < SMS_CODE_LENGTH - 1) {
         inputRefs.current[index + 1]?.focus();
       }
     };
@@ -73,15 +78,15 @@ export const CodeInput = forwardRef<CodeInputRef, CodeInputProps>(
       const pastedData = e.clipboardData
         .getData("text")
         .replace(/\D/g, "")
-        .slice(0, 4);
+        .slice(0, SMS_CODE_LENGTH);
       onChange(pastedData);
 
-      const focusIndex = Math.min(pastedData.length, 3);
+      const focusIndex = Math.min(pastedData.length, SMS_CODE_LENGTH - 1);
       inputRefs.current[focusIndex]?.focus();
     };
 
     return (
-      <div className={cn("desktop:gap-58 gap-37 flex items-center", className)}>
+      <div className={cn("desktop:gap-30 flex items-center gap-10", className)}>
         {digits.map((digit, index) => (
           <React.Fragment key={index}>
             <input
@@ -97,7 +102,7 @@ export const CodeInput = forwardRef<CodeInputRef, CodeInputProps>(
               onPaste={handlePaste}
               disabled={disabled}
               className={cn(
-                "desktop:w-68 desktop:h-90 w-46 h-58 text_sms border-b-2 border-black bg-transparent text-center transition-colors",
+                "desktop:w-68 desktop:h-90 w-34 h-58 text_sms border-b-2 border-black bg-transparent text-center transition-colors",
                 disabled && "cursor-not-allowed opacity-50",
                 "focus:border-black focus:outline-none"
               )}

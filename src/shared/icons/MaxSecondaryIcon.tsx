@@ -1,11 +1,7 @@
 import { cn } from "../lib/utils/cn";
 import { MaxIcon } from "./MaxIcon";
 
-export const MaxSecondaryIcon = ({
-  className,
-}: {
-  className?: string;
-}) => {
+export const MaxSecondaryIcon = ({ className }: { className?: string }) => {
   return (
     <div
       className={cn(

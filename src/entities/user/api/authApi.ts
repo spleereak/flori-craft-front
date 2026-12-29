@@ -41,8 +41,18 @@ export const authApi = {
     api.post<VerifyResponse>(`/${authBase}/verify_register/`, data),
   verifyLogin: (data: VerifyLoginRequest) =>
     api.post<VerifyResponse>(`/${authBase}/verify_login/`, data),
-  getProfile: () =>
+  logout: async (signal: AbortSignal) => {
+    const result = await api.post<{ status: string }>(
+      `/${authBase}/logout/`,
+      undefined,
+      { expectedStatus: 200, signal }
+    );
+    if (result?.status !== "ok" || Object.keys(result).length !== 1)
+      throw new Error("Logout not confirmed");
+  },
+  getProfile: (signal?: AbortSignal) =>
     api.get<ProfileResponse>(`/${authBase}/profile/`, {
       cache: "no-store",
+      signal,
     }),
 };

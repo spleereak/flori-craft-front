@@ -7,26 +7,31 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { authApi } from "@/src/entities/user/api";
-import { ProfileResponse } from "@/src/entities/user/api/authApi";
+import { useCartStore } from "@/src/entities/cart/model/cart.store";
 
 export default function ProfilePage() {
-  const [user, setUser] = useState<ProfileResponse | null>();
   const router = useRouter();
+  const { profile: user, isHydrated, logout } = useCartStore();
+  const [leaving, setLeaving] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const fetchUserProfile = async () => {
-      try {
-        setUser(await authApi.getProfile());
-      } catch {
-        router.replace("/auth");
-      }
-    };
+    if (isHydrated && !user) router.replace("/auth");
+  }, [user, isHydrated, router]);
 
-    fetchUserProfile();
-  }, [router]);
+  const handleLogout = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    setFailed(false);
+    try {
+      await logout();
+    } catch {
+      setFailed(true);
+      setLeaving(false);
+    }
+  };
 
-  if (!user) {
+  if (!isHydrated || !user) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Loader2 className="text-brown h-48 w-48 animate-spin" />
@@ -53,10 +58,17 @@ export default function ProfilePage() {
             <p className="text_p">{user.phone}</p>
           </div>
         </div>
-        <p>
-          Выход временно недоступен. На общем устройстве очистите данные сайта
-          после использования.
-        </p>
+        <button
+          type="button"
+          className="text_p text-brown underline disabled:opacity-60"
+          disabled={leaving}
+          onClick={handleLogout}
+        >
+          {leaving ? "Выходим…" : failed ? "Повторить выход" : "Выйти"}
+        </button>
+        {failed && (
+          <p role="alert">Не удалось подтвердить выход. Попробуйте ещё раз.</p>
+        )}
       </div>
     </div>
   );

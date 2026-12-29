@@ -12,7 +12,6 @@ import { useCartStore } from "@/src/entities/cart/model/cart.store";
 import { CartItem } from "@/src/entities/cart/model/cart.types";
 import { categoryApi } from "@/src/entities/category/api";
 import { productsApi } from "@/src/entities/products/api";
-import { authApi } from "@/src/entities/user/api";
 import {
   DateRestrictions,
   getMothersDayProductIds,
@@ -152,7 +151,6 @@ export default function OrderPage() {
   const { items, isHydrated } = useCartStore();
   const {
     delivery,
-
     deliveryType,
     setDeliveryType,
     setDelivery,
@@ -161,9 +159,9 @@ export default function OrderPage() {
   } = useOrderStore();
   const router = useRouter();
 
-  const isAuth = useCartStore(state => state.authenticated);
+  const userData = useCartStore(state => state.profile) ?? undefined;
+  const isAuth = !!userData;
   const [errors, setErrors] = useState<OrderErrors>({});
-  const [userData, setUserData] = useState<UserData>();
   const [categoryCheck, setCategoryCheck] = useState<{
     status: DateRestrictions["status"];
     mothersDayProductIds: ReadonlySet<string>;
@@ -238,16 +236,6 @@ export default function OrderPage() {
   useEffect(() => {
     if (isHydrated && !items.length) router.replace("/cart");
   }, [router, isHydrated, items.length]);
-
-  useEffect(() => {
-    if (isAuth)
-      authApi
-        .getProfile()
-        .then(profile => {
-          setUserData({ name: profile.name, phone: profile.phone });
-        })
-        .catch(() => router.replace("/auth"));
-  }, [isAuth, router]);
 
   const clearError = (key: keyof OrderErrors) => {
     setErrors(prev => {

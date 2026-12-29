@@ -25,6 +25,9 @@ async function apiClient<TResponse, TBody = unknown>(
     cache,
     next,
     revalidate,
+    signal,
+    expectedStatus,
+    beforeSend,
   } = options;
 
   const fetchCache = cache ?? (method === "GET" ? undefined : "no-store");
@@ -38,6 +41,7 @@ async function apiClient<TResponse, TBody = unknown>(
   requestHeaders.set("Content-Type", "application/json");
   if (method !== "GET") {
     const bootstrap = await fetch(`${BASE_URL}/custom_auth/csrf/`, {
+      signal,
       credentials: "include",
       cache: "no-store",
       redirect: "error",
@@ -49,7 +53,9 @@ async function apiClient<TResponse, TBody = unknown>(
     requestHeaders.set("X-CSRFToken", token);
   }
 
+  await beforeSend?.();
   const res = await fetch(fullUrl, {
+    signal,
     redirect: "error",
     method,
     body: body ? JSON.stringify(body) : undefined,
@@ -59,7 +65,10 @@ async function apiClient<TResponse, TBody = unknown>(
     next: fetchNext,
   });
 
-  if (!res.ok) {
+  if (
+    !res.ok ||
+    (expectedStatus !== undefined && res.status !== expectedStatus)
+  ) {
     throw new ApiError(res.status);
   }
 

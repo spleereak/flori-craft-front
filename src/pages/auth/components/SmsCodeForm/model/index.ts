@@ -19,7 +19,7 @@ export const useSmsForm = ({ mode, userData }: SmsCodeFormProps) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const hasAutoSubmitted = useRef(false);
   const codeInputRef = useRef<CodeInputRef>(null);
-  const syncWithServer = useCartStore(state => state.syncWithServer);
+  const signIn = useCartStore(state => state.signIn);
 
   useEffect(() => {
     if (timeLeft <= 0) {
@@ -47,26 +47,16 @@ export const useSmsForm = ({ mode, userData }: SmsCodeFormProps) => {
     setIsSubmitting(true);
 
     try {
-      if (mode === "login") {
-        await authApi.verifyLogin({
-          phone: userData.phone,
-          code: codeToVerify,
-        });
-      } else {
-        await authApi.verifyRegister({
-          phone: userData.phone,
-          name: userData.name,
-          gender: userData.gender,
-          code: codeToVerify,
-        });
-      }
-      try {
-        await syncWithServer();
-      } catch {
-        setError("Не удалось загрузить корзину. Обновите страницу.");
-        setIsSubmitting(false);
-        return;
-      }
+      await signIn(() =>
+        mode === "login"
+          ? authApi.verifyLogin({ phone: userData.phone, code: codeToVerify })
+          : authApi.verifyRegister({
+              phone: userData.phone,
+              name: userData.name,
+              gender: userData.gender,
+              code: codeToVerify,
+            })
+      );
       window.location.replace("/profile");
     } catch {
       setError("Неверный код");

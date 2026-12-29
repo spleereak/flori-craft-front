@@ -11,7 +11,10 @@ ARG NEXT_PUBLIC_STRAPI_URL
 ARG NEXT_PUBLIC_STRAPI_BASE_URL
 ARG NEXT_PUBLIC_YMAPS_API_KEY
 ARG NEXT_PUBLIC_YGEO_API_URL
-RUN --network=none npm run build
+# Only the build-time SWC downloader uses the vendored tar extractor.
+RUN --network=none npm run build && \
+    rm -rf .next/standalone/node_modules/next/dist/compiled/tar \
+           .next/standalone/node_modules/next/dist/lib/download-swc.js
 
 # Keep the Node ABI and musl release aligned with the build stage.
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime

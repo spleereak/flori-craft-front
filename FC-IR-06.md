@@ -1,6 +1,6 @@
 # FC-IR-06 frontend review
 
-Release on hold. See final image review below. Scope is the frontend at 2a0cf756c856c1963aa6384cb01f17d95fbd814f plus this change. No incident attribution.
+Release on hold. See PR #8 session integration and new artifacts below. Scope is the frontend at 2a0cf756c856c1963aa6384cb01f17d95fbd814f plus this change. No incident attribution.
 
 ## Original findings and inventory (superseded where updated below)
 
@@ -57,7 +57,7 @@ Trivy 0.77.0 vulnerability DB updated 2026-12-28 13:15:19 UTC. Each docker save 
 Historical findings, now dispositioned below. Critical zlib1g CVE-2023-45853 concerns MiniZip. Confirm affected code is shipped and reachable before disposition. Eleven Debian High matches cover dpkg, gzip, libacl1, libc-bin, libc6, libsystemd0, libtinfo6, libudev1, ncurses-base, ncurses-bin and perl-base. Runtime libc warrants direct review. No fixed versions listed for those OS matches. npm carries 22 High tar matches with fixes and one High promzard match. Tooling present in image, no demonstrated request path. Keep gate closed pending reviewed base refresh or tooling removal, rescans and documented applicability decisions. Require infra qualification with deployment-specific public configuration and independent review.
 
 
-## Final image review — release on hold
+## Earlier image review — superseded by PR #8 integration below
 
 PR #1 source before runtime changes was `5460862748e546b55dcd7d6a56622697bed6a7b0`. This section supersedes earlier image, UID, shutdown and browser-integration conclusions. All images remained local. Independent targeted re-review is mandatory.
 
@@ -116,7 +116,7 @@ The two original Trivy JSON inventories match by CVE, package, installed and fix
 
 For the original Critical, see the [Debian MiniZip disposition](https://security-tracker.debian.org/tracker/CVE-2023-45853). Both original archives contained libz. No MiniZip file was identified in their layer inventories. The fixed versions above belong to the scanner's affected packages. No major tar upgrade was applied to the application. Next also ships a separate versionless compiled tar module referenced by its SWC downloader. No request path to the downloader was identified. Preserve offline compilation and prohibit untrusted archive imports. Require SBOM attribution of this bundled code and a Node binary advisory review before release. A package scan alone cannot close those coverage gaps.
 
-### Exact final scan targets
+### Earlier scan targets
 
 Built with docker build --platform linux/<arch> using disposable HTTP loopback API and Strapi values and synthetic map settings. No registry push. Reconstruct the scan with docker save per platform and Trivy image --format json --input ARCHIVE. The fresh Trivy 0.77.0 DB v2 was updated 2026-12-28 19:13:12 UTC and downloaded 21:56:33 UTC. Both local archives were scanned with vulnerability and secret checks, including unfixed matches. All reported severity counts and secret counts are zero. No residual scanner finding or exception requested. A new finding blocks promotion pending evidence, compensating controls and explicit recorded owner approval.
 
@@ -148,3 +148,77 @@ Both targets ran the default server as PID 1 on ARM Docker Desktop, Node v24.24.
 Chromium passed all three browser cases against the ARM64 runtime. Guest cart contents survived reloads, both delivery and pickup stayed disabled with zero order sends, and synthetic login, registration and expiry passed. Checkout remains contained and the server-side order gate remains required.
 
 [FC-IR-07 handoff on PR #5](https://github.com/MaximGit-tech/flori-craft-backend/pull/5#issuecomment-8165496058) requests the staging origin pair, fixture window, session rotation and CSRF-protected logout with expiry and server revocation. Backend head `26604a187492cb6d69b13ab8f39a847a56f91622` was tested using its actual Django WSGI routes, in-memory SQLite, test TLS certificates, two loopback HTTPS origins with fixture trust and disposable Chromium. The frontend client and auth/cart modules were transpiled directly with the fixture API origin. Only SMS delivery and OTP generation were stubbed. Guest profile 403, lookup status ok, registration and profile 200, empty basket, missing CSRF 403, fresh token reaching invalid cart payload 400, Secure HttpOnly cookies invisible to JS and profile 403 after cookie removal passed. This local contract probe used fixture CORS and CSRF trust. Real ingress, PostgreSQL, cross-account isolation and deployed origin policy remain pending. Clearing a browser cookie does not revoke a signed session. PR #5 has no logout route. Require server revocation, rejection of replay after logout, explicit owner disposition of unresolved coverage and independent targeted re-review. No merge or deployment.
+
+## PR #1 session integration — HOLD for independent targeted QA
+
+Source commit `2e9e3ac335b46875619baa014459387a81e71bad`, tree `26da47d089f98e86087c214546116031892cd2d9`, parent `dfe1fbf91f3772e593eb33856301224b8774808c` on the existing PR #1 branch. Backend [PR #8](https://github.com/MaximGit-tech/flori-craft-backend/pull/8) at `8713a50adb569e91e8e7722c01cea45bba846fb0` was checked against the remote ref and FC-IR-07-session-revocation.md. This section supersedes earlier cookie, logout, image and advisory conclusions. A separate evidence commit updates this report after the build. Checkout stays unavailable for pickup and delivery. Keep the backend pricing gate closed. No push of an image, merge or deployment.
+
+### Session boundary
+
+The tracked browser integration aid is tests/fixtures/session_https.py. Start the build fixtures on loopback only. Use a throwaway backend environment with bytecode writes disabled and Django SMS delivery stubbed. Never pass a populated development or production environment to the fixture. The original independent QA file in this checkout predates this integration and remains external to the PR.
+
+The profile logout action performs a new credentialed no-store GET /api/custom_auth/csrf/ on each attempt followed by POST /api/custom_auth/logout/ with X-CSRFToken, credentials, no parameters, no body and redirects rejected. Require exactly HTTP 200 and a JSON object with the single status field equal to ok. A failed bootstrap, denial, invalid body, non-200 or transport error gives a manual retry. A lost acknowledgement can follow actual server revocation, so the UI never treats the loss alone as confirmation.
+
+Account data is held in memory. Confirmed logout cancels the previous session's reads and writes, resets the order store and return marker, remounts customer views and notifies other tabs. Guest storage (cart) is separate. Only acknowledged guest transfers are removed on sign-in. Account changes publish a random value at fc:account-change. No profile, OTP, signed cookie or CSRF token is written to that key. The server remains the session authority.
+
+Storage notifications, focus, visibility and BFCache restoration trigger checks. The store gates protected UI while checking, cancels outdated reads and compares the profile before and after a basket read. Baskets are reloaded rather than replaying writes of unknown outcome. Auth transitions and cart writes share an origin Web Lock where supported. The client compares the in-memory owner to a no-store profile after CSRF bootstrap before a write. Profile phone is the available comparison field. A browser-side comparison cannot make two independent HTTP requests atomic against an unrelated cookie issuer. Require backend owner scoping and CSRF rotation on every account switch. There is no order submission path.
+
+### Evidence against the session contract
+
+- Isolated synthetic Python/Django database, SMS delivery stub, local certificate and Chromium. Django PR #8 session suite 8/8. Two tabs, two disposable customers and an independent browser context holding a synthetic copy. Registration, guest transfer, basket reload, denied logout, failed JSON status, HTTP 202 and dropped response preserved the displayed account and guest basket on unconfirmed outcomes. Retry with a fresh bootstrap succeeded. Both tabs discarded A, retained the guest basket and displayed B without A's item after registration. The copied session then received 403 on profile, cart, order and payment reads. Zero order writes. No real SMS or payment provider.
+- The missed-notification fixture changed A to B during CSRF bootstrap, blocked the old basket mutation, and used focus and a persisted pageshow to recover. A delayed A basket response did not replace B. The first run exposed a test selector mismatch. The corrected test passed. A separate held DELETE started under A, changed to B before its response and produced exactly one write. B remained visible after reconciliation.
+- A delayed logout initially left the tab waiting for a refresh when another principal arrived. Session invalidation now aborts the old request and services the pending refresh after rotation finishes. Targeted Chromium regression passed. One pending POST, disabled repeat click, prior profile and guest state retained before confirmation, newer B profile preserved. The successful PR #8 live logout run predates the final deferred-refresh fix. The final targeted delayed-logout and late-write cases ran on the corrected standalone. The real two-tab case and denied, malformed and lost responses require independent re-review on the final source.
+- Clean npm ci --ignore-scripts --no-audit, TypeScript, fixture production build, ESLint (0 errors, 10 warnings), 17 ordinary tests passed. One opt-in smoke was skipped by the ordinary test glob. Git whitespace clean. Browser tests are opt-in. The Chromium fixture used an isolated Playwright install. Public endpoints were never contacted.
+- Reproduction: use a fresh PR #8 checkout and an empty environment with local-only integration settings, a disposable fixture secret, ALLOWED_HOSTS=testserver,localhost, DJANGO_ENV=development, DEBUG=True and DATABASE_URL=sqlite://:memory:. Run manage.py shell with the contents of tests/fixtures/session_https.py. It requires in-memory SQLite, test HTTP fixtures only, ephemeral loopback TLS and fake SMS. Use localhost HTTPS frontend 19456, backend 19457. Build a separate test-only standalone with NEXT_PUBLIC_API_URL=https://localhost:19457/api, inert map input and isolated loopback CMS and geocoder fixtures. Serve it on 127.0.0.1:19893 including public and static. Run node --test tests/session.browser.mjs with Playwright available. Test-only origins are excluded from the final image builds.
+
+### Approved production-mode build inputs
+
+- `NEXT_PUBLIC_API_URL=https://api.floricraft.ru/api`
+- `NEXT_PUBLIC_STRAPI_BASE_URL=https://admin.floricraft.ru`
+- `NEXT_PUBLIC_STRAPI_URL=https://admin.floricraft.ru/api`
+- `NEXT_PUBLIC_YGEO_API_URL=https://geocode-maps.yandex.ru/1.x`
+- `NEXT_PUBLIC_YMAPS_API_KEY=inactive-qa`
+
+The map value is deliberately inactive for QA. The caller approved these public endpoints and an inactive placeholder. A clean local clone was checked out detached at the source above. BuildKit used the digest-pinned Node and Alpine bases in Dockerfile, npm ci and isolated compilation with --network=none. Separate docker buildx build --platform linux/ARCH --provenance=mode=max --load invocations set the OCI revision and source labels and used the listed five public arguments. Verified all five values in both build records and emitted browser chunks, with no loopback API fixture in those assets. Changing any public build argument requires a new build, digest and scan. Live maps and public API/Strapi reachability are outside this test.
+
+### Exact local artifacts and scans
+
+BuildKit provenance and OCI revision labels use the source SHA above. Checked each saved archive's index, descriptor, native platform manifest, config, layers and in-toto subject hashes, plus the two pinned materials. Matched each image config digest to the corresponding Trivy ImageID and ran the exact local indices. Each index contains one platform and its attestation. The local builder host is ARM64. These are unsigned local SLSA statements. Registry signing, promotion and production authorization are separate.
+
+#### linux/amd64
+
+| Evidence | Digest |
+| --- | --- |
+| OCI index | `sha256:d47e7276e2a6b40e6e99701728f9a44fb3e359e664d6ea8e30a205d2ee2913d4` |
+| Platform manifest | `sha256:1750365a5a06d4215f000909ba3da3cd9ff5069a0cdd5701ab4c93db1f57b039` |
+| Image config | `sha256:28f3362be9e14a98e8137614aabeacf20208ad297f9f85f3eb2ecd48da8d367c` |
+| BuildKit attestation manifest | `sha256:35ff9b7afb7c9918770108d8a875766c21428f44cc696d2c1927b68c30fbc46a` |
+| docker save SHA-256 | `a7b43fa8c6097f8535c21fe153e0b9dc52aada528dc5e26d40499d58f80b1bbb` |
+| Trivy JSON SHA-256 | `321cdee632620fd86247e8d4cbe0126cec02d33fc6f88b5a32508980d1fd17fa` |
+
+#### linux/arm64
+
+| Evidence | Digest |
+| --- | --- |
+| OCI index | `sha256:0ffe3d060fdda19d76257de5e56377622dac435de051ef15b5a21bd5c79380dc` |
+| Platform manifest | `sha256:beffdcb0987b1cabedf2f7c8a329c1b00f2ac8d5cc0d69e2198404c3dff025c0` |
+| Image config | `sha256:491e391b4be89a79f3cc83be15350368b7ad585aa6e7f38b5f8cd746e152b2ce` |
+| BuildKit attestation manifest | `sha256:a4af47c32e46d6891cd76fda386a96e7c5e61d39012043080ef39997ad0f08b0` |
+| docker save SHA-256 | `f88b45694ba2b51ffd91833e3ce8ca394c4f0dcee902c5e7de720cd4ae27dbc9` |
+| Trivy JSON SHA-256 | `7887db9e716b9423983c78bbee69b16aecc8e774bdddaa5e74cebd20de65ab37` |
+
+Trivy 0.77.0, DB v2, updated **2026-12-28 19:13:12 UTC**. Fresh DB volume. Offline image scans of both exact archives with --input, --list-all-pkgs, --skip-db-update and JSON output. Vulnerability and secret scanners enabled. No severity exclusions, ignore file or unfixed filtering. Each scan returned **0 Critical, 0 High, 0 Medium, 0 Low, 0 secrets**. Trivy recognized 18 Alpine packages and 18 Node records. Alpine 3.25.1 triggered a missing EOL-list warning. Verify [branch support](https://alpinelinux.org/releases/) separately. No finding was waived.
+
+Both final images ran without network, nonroot UID 65532, read-only root, dropped capabilities, no-new-privileges and tmpfs. Node v24.24.0 and Next 16.5.3 served /api/health, /profile, /auth, /cart, /cart/order with HTTP 200. Sharp PNG resize and cache write passed. Stop returned 143 without OOM. ARM64 native. AMD64 under Rosetta on this host. No new native AMD64 or proxy drain certification. Prior active-request test evidence is historical. Chromium fetched the new approved-origin artifacts through an isolated loopback bridge and intercepted the approved API origin. Both platforms retained the cart across reloads, displayed disabled pickup and delivery controls and sent zero order requests. A test proxy cleanup race was corrected by waiting for pending resource handlers before removing the container. Both final targeted cases exited cleanly.
+
+### Vendored tar review
+
+The installed [Next 16.5.3 source tag](https://github.com/vercel/next.js/blob/v16.5.3/packages/next/package.json) declares tar 7.5.11. Its compiled extractor matched the tagged file byte-for-byte, SHA-256 `afc929b535e65468c4891a31b2243f3e6a24874707135b8e183ddc4e7cabba77`. The [upstream packaging task](https://github.com/vercel/next.js/blob/v16.5.3/packages/next/taskfile.js) compiles tar into Next. The versionless package metadata explains the gap in lockfile and image inventory. Matching the [GitHub advisory ranges](https://api.github.com/advisories?ecosystem=npm&affects=tar%407.5.11&per_page=100) against 7.5.11 yielded 19 advisories, including [Critical CVE-2026-59873](https://github.com/advisories/GHSA-23hp-3jrh-7fpw), 15 High and 3 Medium. These are version matches. The Critical affects archive parsing and decompression. Versionless vendored JS is outside normal npm and package-manifest coverage. The toolchain itself continues to require advisory monitoring. No storefront path feeding customer archives to this extractor was found.
+
+Only the SWC installer imports this vendored module in the reviewed Next JS distribution. Both the downloader and extractor are excluded from the standalone output before the runtime COPY. Examined all seven layers per platform, including files underneath later layers, for the compiled tar directory, downloader, direct tar package, npm and references to next/dist/compiled/tar. All absent. Standalone startup and cart routes work without them. The dependency remains in the builder. Keep locked installation, no untrusted archive inputs, isolated compilation, and explicit security-owner review of builder reachability. Re-evaluate the exclusion at every Next update. Require a vendor release with a fixed bundle and verify it before dropping the exclusion. No blanket npm override or vulnerability suppression.
+
+The native ARM64 and emulated AMD64 runs used the isolated approved-origin images only for health, image resizing, server routes and guest checkout. Real two-account Django traffic used the HTTPS test build. No signed release provenance or native AMD64 result is asserted.
+
+### Gate and coordination
+
+Independent targeted QA remains mandatory on this source and these digests. Require native AMD64 on the exact manifest, trusted HTTPS through FC-IR-10, disposable restricted PostgreSQL fixtures, and independent cross-account, expiry, logout and PR #8 replay verification. Coordinate migration 0006 and minimum runtime grants with FC-IR-05/07, drain legacy cookie verifiers, and check the same signing configuration and authoritative primary across replicas. Require explicit security-owner disposition of remaining builder exposure, staged public CMS reachability and egress, QA map configuration and artifact signing before promotion. The map placeholder is inactive. Preserve sync ingress and ownership review. No payment or checkout changes, registry publication, merge or deployment authorized here.

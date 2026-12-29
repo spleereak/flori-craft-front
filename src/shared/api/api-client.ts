@@ -69,15 +69,26 @@ async function apiClient<TResponse, TBody = unknown>(
     !res.ok ||
     (expectedStatus !== undefined && res.status !== expectedStatus)
   ) {
-    throw new ApiError(res.status);
+    let data: unknown;
+    try {
+      data = await res.json();
+    } catch {
+      data = undefined;
+    }
+    throw new ApiError(res.status, data);
   }
 
   return res.json() as Promise<TResponse>;
 }
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  readonly status: number;
+  readonly responseBody: unknown;
+
+  constructor(status: number, responseBody?: unknown) {
     super(`HTTP ${status}`);
+    this.status = status;
+    this.responseBody = responseBody;
   }
 }
 

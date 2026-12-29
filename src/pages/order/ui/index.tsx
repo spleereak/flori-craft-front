@@ -3,7 +3,7 @@
 import { addYears, startOfDay } from "date-fns";
 import { Loader2 } from "lucide-react";
 
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,12 +11,14 @@ import { useRouter } from "next/navigation";
 import { useCartStore } from "@/src/entities/cart/model/cart.store";
 import { CartItem } from "@/src/entities/cart/model/cart.types";
 import { categoryApi } from "@/src/entities/category/api";
+import { OrderBody, orderApi } from "@/src/entities/order/api/orderApi";
 import { productsApi } from "@/src/entities/products/api";
 import {
   DateRestrictions,
   getMothersDayProductIds,
   isOrderDateDisabled,
 } from "@/src/pages/order/lib/deliveryDateRules";
+import { ApiError } from "@/src/shared/api/api-client";
 import { formatPrice, formatProduct } from "@/src/shared/lib/utils/helpers";
 
 import { AddressBlock } from "../components/AddressBlock";
@@ -26,8 +28,72 @@ import { DeliveryTypeTabs } from "../components/DeliveryTypeTabs";
 import { PostCardBlock } from "../components/PostCardBlock/ui";
 import { RecipientBlock } from "../components/RecipientBlock";
 import { SenderBlock } from "../components/SenderBlock/ui";
-import type { DeliveryType } from "../model/order.store";
+import { type DeliveryType, TIME_SLOT_TO_API } from "../model/order.store";
 import { useOrderStore } from "../model/order.store";
+
+const CHECKOUT_ATTEMPT_KEY = "fc:checkout-attempt:v1";
+const CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHECKOUT_ENABLED === "true";
+
+interface CheckoutAttempt {
+  idempotencyKey: string;
+  body: OrderBody;
+}
+
+function readCheckoutAttempt(): CheckoutAttempt | null {
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_ATTEMPT_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<CheckoutAttempt>;
+    if (
+      typeof value.idempotencyKey !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        value.idempotencyKey
+      ) ||
+      !value.body ||
+      !Array.isArray(value.body.cartItems)
+    ) {
+      sessionStorage.removeItem(CHECKOUT_ATTEMPT_KEY);
+      return null;
+    }
+    return value as CheckoutAttempt;
+  } catch {
+    return null;
+  }
+}
+
+function validatedPaymentUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    const trustedPaymentHost =
+      url.hostname === "yookassa.ru" ||
+      url.hostname.endsWith(".yookassa.ru") ||
+      url.hostname === "yoomoney.ru" ||
+      url.hostname.endsWith(".yoomoney.ru");
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      !trustedPaymentHost
+    )
+      return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function formatApiDate(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function normalizePhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length === 11 && digits.startsWith("7") ? `+${digits}` : phone;
+}
 
 interface OrderErrors {
   cart?: string;
@@ -148,10 +214,14 @@ const useOrderBlocks = (
 };
 
 export default function OrderPage() {
-  const { items, isHydrated } = useCartStore();
+  const { items, isHydrated, profile } = useCartStore();
   const {
+    sender,
+    recipient,
     delivery,
     deliveryType,
+    deliveryZone,
+    postcard,
     setDeliveryType,
     setDelivery,
 
@@ -159,9 +229,14 @@ export default function OrderPage() {
   } = useOrderStore();
   const router = useRouter();
 
-  const userData = useCartStore(state => state.profile) ?? undefined;
+  const userData = profile ?? undefined;
   const isAuth = !!userData;
   const [errors, setErrors] = useState<OrderErrors>({});
+  const [checkoutAttempt, setCheckoutAttempt] =
+    useState<CheckoutAttempt | null>(null);
+  const [checkoutMessage, setCheckoutMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [categoryCheck, setCategoryCheck] = useState<{
     status: DateRestrictions["status"];
     mothersDayProductIds: ReadonlySet<string>;
@@ -189,8 +264,7 @@ export default function OrderPage() {
           });
         }
       })
-      .catch(error => {
-        console.error("Не удалось проверить категории товаров:", error);
+      .catch(() => {
         if (active) {
           // Если каталог недоступен, нельзя пропускать проверку ограничений.
           setCategoryCheck({
@@ -234,8 +308,177 @@ export default function OrderPage() {
   ]);
 
   useEffect(() => {
+    const attempt = readCheckoutAttempt();
+    if (attempt) queueMicrotask(() => setCheckoutAttempt(attempt));
+  }, []);
+
+  useEffect(() => {
     if (isHydrated && !items.length) router.replace("/cart");
   }, [router, isHydrated, items.length]);
+
+  const submitCheckout = async () => {
+    if (!CHECKOUT_ENABLED || submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setCheckoutMessage("");
+    try {
+      let attempt = checkoutAttempt ?? readCheckoutAttempt();
+      if (!attempt) {
+        const nextErrors: OrderErrors = {};
+        if (!items.length) nextErrors.cart = "Добавьте товары в заказ";
+        if (!delivery.date) nextErrors.date = "Выберите дату";
+        if (!delivery.time) nextErrors.time = "Выберите время";
+        const senderName = isAuth ? (userData?.name ?? "") : sender.name;
+        const senderPhone = isAuth ? (userData?.phone ?? "") : sender.phone;
+        if (deliveryType === "delivery" && !isAuth) {
+          if (!senderName.trim())
+            nextErrors.senderName = "Укажите имя отправителя";
+          if (!/^\+?[1-9][0-9]{9,14}$/.test(normalizePhone(senderPhone)))
+            nextErrors.senderPhone = "Укажите номер телефона отправителя";
+        }
+        if (deliveryType === "delivery" && !delivery.fullAddress.trim())
+          nextErrors.address = "Укажите адрес доставки";
+        if (!recipient.name.trim())
+          nextErrors.recipientName = "Укажите имя получателя";
+        if (!/^\+?[1-9][0-9]{9,14}$/.test(normalizePhone(recipient.phone)))
+          nextErrors.recipientPhone = "Укажите номер телефона получателя";
+        if (Object.keys(nextErrors).length) {
+          setErrors(nextErrors);
+          setCheckoutMessage("Проверьте данные заказа перед оплатой.");
+          return;
+        }
+
+        const cartItems = items.map(item => ({
+          productId: item.product_id,
+          title: item.title,
+          size: item.size ?? "",
+          price: String(item.price),
+          image: item.image,
+          quantity: 1,
+        }));
+        const senderData = {
+          name: deliveryType === "pickup" ? recipient.name : senderName,
+          phoneNumber: normalizePhone(
+            deliveryType === "pickup" ? recipient.phone : senderPhone
+          ),
+        };
+        const deliveryPriceValue =
+          deliveryType === "pickup" ? 0 : getDeliveryPrice();
+        const common = {
+          cartItems,
+          sender: senderData,
+          postcard: postcard || "",
+          deliveryPrice: String(deliveryPriceValue ?? 0),
+          cartPrice: String(items.reduce((sum, item) => sum + item.price, 0)),
+          fullPrice: String(
+            items.reduce((sum, item) => sum + item.price, 0) +
+              (deliveryPriceValue ?? 0)
+          ),
+        };
+        const date = formatApiDate(delivery.date!);
+        const time = TIME_SLOT_TO_API[delivery.time];
+        if (!time) {
+          setCheckoutMessage("Выберите доступное время доставки.");
+          return;
+        }
+        const body: OrderBody =
+          deliveryType === "pickup"
+            ? {
+                ...common,
+                deliveryType: "pickup",
+                pickup: {
+                  recipientName: recipient.name.trim(),
+                  recipientPhone: normalizePhone(recipient.phone),
+                  date,
+                  time,
+                },
+              }
+            : {
+                ...common,
+                deliveryType: "delivery",
+                delivery: {
+                  fullAddress: delivery.fullAddress.trim(),
+                  apartment: delivery.apartment,
+                  entrance: delivery.entrance,
+                  floor: delivery.floor,
+                  intercom: delivery.intercom,
+                  date,
+                  time,
+                  district: deliveryZone,
+                },
+                recipient: {
+                  name: recipient.name.trim(),
+                  phoneNumber: normalizePhone(recipient.phone),
+                },
+              };
+        attempt = { idempotencyKey: crypto.randomUUID(), body };
+        sessionStorage.setItem(CHECKOUT_ATTEMPT_KEY, JSON.stringify(attempt));
+        setCheckoutAttempt(attempt);
+      }
+
+      const response = await orderApi.createOrder(
+        attempt.body,
+        attempt.idempotencyKey
+      );
+      const paymentUrl = validatedPaymentUrl(response.payment_url);
+      if (!paymentUrl) {
+        setCheckoutMessage(
+          "Платёж создан, но ссылка не прошла проверку. Повторите попытку позже."
+        );
+        return;
+      }
+      window.location.assign(paymentUrl);
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : null;
+      const code =
+        apiError?.responseBody &&
+        typeof apiError.responseBody === "object" &&
+        "error" in apiError.responseBody
+          ? String(apiError.responseBody.error)
+          : "";
+      if (apiError?.status === 409 && code === "manual_quotation_required") {
+        sessionStorage.removeItem(CHECKOUT_ATTEMPT_KEY);
+        setCheckoutAttempt(null);
+        setCheckoutMessage(
+          "Для этого адреса нужна индивидуальная стоимость доставки. Менеджер свяжется с вами."
+        );
+      } else if (apiError?.status === 409) {
+        setCheckoutMessage(
+          "Этот заказ уже связан с другой попыткой. Обратитесь в поддержку перед повторной оплатой."
+        );
+      } else if (apiError?.status === 503 && code === "checkout_disabled") {
+        setCheckoutMessage(
+          "Оформление заказов временно недоступно. Ваш заказ сохранён для повтора."
+        );
+      } else if (
+        apiError?.status === 503 &&
+        code === "payment_creation_unconfirmed"
+      ) {
+        setCheckoutMessage(
+          "Платёж пока не подтверждён. Повторите эту же попытку позже; новый заказ не создан."
+        );
+      } else if (apiError?.status === 401 || apiError?.status === 403) {
+        setCheckoutMessage(
+          "Сессия истекла. Войдите снова, затем повторите эту попытку."
+        );
+      } else if (apiError?.status === 503) {
+        setCheckoutMessage(
+          "Не удалось подтвердить стоимость заказа. Повторите эту же попытку позже."
+        );
+      } else {
+        if (apiError?.status === 400) {
+          sessionStorage.removeItem(CHECKOUT_ATTEMPT_KEY);
+          setCheckoutAttempt(null);
+        }
+        setCheckoutMessage(
+          "Не удалось оформить заказ. Повторите эту же попытку."
+        );
+      }
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
 
   const clearError = (key: keyof OrderErrors) => {
     setErrors(prev => {
@@ -334,16 +577,30 @@ export default function OrderPage() {
               </h3>
             </div>
             <div className="desktop:gap-26 flex flex-col gap-16">
-              <p role="status">
-                Оформление заказов временно недоступно. Товары сохранены в
-                корзине.
-              </p>
+              {!CHECKOUT_ENABLED ? (
+                <p role="status">
+                  Оформление заказов временно недоступно. Товары сохранены в
+                  корзине.
+                </p>
+              ) : (
+                <p role="status" aria-live="polite">
+                  {checkoutMessage ||
+                    (checkoutAttempt
+                      ? "Сохранена предыдущая попытка. Продолжите её, чтобы не создавать новый платёж."
+                      : "После оформления вы перейдёте на защищённую страницу оплаты.")}
+                </p>
+              )}
               <button
                 type="button"
-                disabled
-                className="bg-brown h-48 rounded-md text-white opacity-60"
+                disabled={!CHECKOUT_ENABLED || isSubmitting}
+                onClick={submitCheckout}
+                className="bg-brown h-48 rounded-md text-white disabled:opacity-60"
               >
-                Оформить заказ
+                {isSubmitting
+                  ? "Оформляем…"
+                  : checkoutAttempt
+                    ? "Продолжить оплату"
+                    : "Оформить заказ"}
               </button>
             </div>
           </div>

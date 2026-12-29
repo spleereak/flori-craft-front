@@ -8,6 +8,7 @@ interface OrderCartItem {
   size: string;
   price: string;
   image: string;
+  quantity: number;
 }
 
 interface OrderSender {
@@ -59,12 +60,17 @@ export interface OrderBodyPickup {
 export type OrderBody = OrderBodyDelivery | OrderBodyPickup;
 
 export interface OrderResponse {
+  order_id: number;
+  payment_id: string;
   payment_url: string;
+  status: string;
+  amount: string;
 }
 
 export const orderApi = {
-  createOrder: (body: OrderBody) =>
+  createOrder: (body: OrderBody, idempotencyKey: string) =>
     api.post<OrderResponse>(`/${orderBase}/create/`, body, {
       cache: "no-store",
+      headers: { "Idempotency-Key": idempotencyKey },
     }),
 };
